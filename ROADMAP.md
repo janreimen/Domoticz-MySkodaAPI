@@ -2,7 +2,7 @@
 
 The roadmap describes the intended future development of **Domoticz-MySkodaAPI**.
 
-The project is currently at **0.4.4.3 — Development draft (not yet released)**.
+The project is currently at **0.4.4.4 — Released**.
 
 The roadmap deliberately separates:
 
@@ -15,9 +15,20 @@ Features are **not considered implemented** until they are released in a version
 
 ---
 
-# Current State — 0.4.4.3
+# Current State — 0.4.4.4
 
 Changed Device Type for units 24 and 25 : custom Meter instead of Counting Meter (RFX Meter)
+
+## 0.4.4.4 - API v1.2.0 support (released 2026-11-29)
+
+Adds `CHARGING_ERROR` to the Charging State selector, new unit 52 (Charging Error Reason, from `chargingErrorReason`), and shows the API's `vehicleDependentParameters` in Supported Operations (unit 41). Verified against the v1.2.0 OpenAPI file. The plugin does not send `targetTemperature` or `startMode`, so the new 422 behaviour does not apply to it.
+
+## 0.4.4.3 - Charging mapping, retry handling, operations (released 2026-11-18)
+
+* Charging State and Charge Mode selectors now map every value in the API spec (previously most showed "Unknown"; Charge Mode "Scheduled"/"Other" were swapped).
+* HTTP 429 is no longer retried inline; inline retries for 5xx are skipped when `Retry-After` exceeds 60 s.
+* `operations` is requested in `include` (falls back automatically on HTTP 400).
+* Deferred to 0.4.5.0 (needs testers with electric models): electric-model fields the plugin does not read yet and the charging commands (`charging/start`, `charging/stop`, `charging/limit`, `charging/mode`). Starting auxiliary heating with `targetTemperature` / `startMode`, gated on `vehicleDependentParameters`, is a candidate too.
 
 ## 0.4.4.2 - Elroq (pure BEV) fixes and logging levels
 
@@ -368,7 +379,7 @@ This will make future API changes easier to handle.
 
 ## Status
 
-**Partially released** (climate commands - see below); vehicle lock/unlock and charging commands remain **Planned**.
+**Partially released** (climate commands - see below); charging commands remain **Planned** (the API offers no lock or unlock operation).
 
 GitHub issue #4 defines the next major functional step as remote commands. This is the point where the plugin changes from:
 
@@ -392,8 +403,8 @@ The climate portion of this milestone arrived earlier than originally numbered, 
 
 ### Vehicle
 
-* Lock. *(Planned)*
-* Unlock. *(Planned)*
+* Lock. *(Not possible: the MyŠkoda Public API v1.2.0 has no lock or unlock operation.)*
+* Unlock. *(Not possible: the MyŠkoda Public API v1.2.0 has no lock or unlock operation.)*
 
 ### Climate
 
@@ -1198,5 +1209,5 @@ The three climate commands (0.4.4.0/0.4.4.002) shipped ahead of this sequence, s
 
 The immediate priority otherwise remains **stability of the existing device/provisioning model**, especially safe device characteristic migration and upgrade handling (see the 0.4.2 — Stabilisation section above; confirm its acceptance criteria are fully met before treating that work as done).
 
-Only after that foundation is reliable should development proceed toward the `0.5.x` complete read-only milestone, with the remaining 0.6.x commands (vehicle lock/unlock, charging) and the open items above (pre-validation against Supported Operations, post-command verification) following after.
+Only after that foundation is reliable should development proceed toward the `0.5.x` complete read-only milestone, with the remaining 0.6.x commands (charging; the API has no lock/unlock operation) and the open items above (pre-validation against Supported Operations, post-command verification) following after.
 

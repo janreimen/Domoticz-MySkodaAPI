@@ -97,6 +97,8 @@ class VehicleState:
     remaining_charging_time: Optional[float] = None
     charge_type: str = "Unknown"
     plug_lock_state: Optional[bool] = None
+    charging_error_reason: str = ""
+    operation_parameters: dict = field(default_factory=dict)
     charging_captured_at: str = ""
     fuel_captured_at: str = ""
     odometer_captured_at: str = ""
@@ -228,6 +230,23 @@ class VehicleState:
         # already supports dotted paths) rather than replacing them, so a
         # response shape that does have them flat still works.
         charging_state = state_text(first(charging, "status.state", "state", "chargingState", "status", default="Unknown"))
+        # API v1.2.0: optional, present only together with state CHARGING_ERROR.
+        charging_error_reason = state_text(first(
+            charging, "status.chargingErrorReason", "chargingErrorReason", default=""
+        )).strip()
+        if charging_error_reason.upper() == "UNKNOWN":
+            charging_error_reason = ""
+        # API v1.2.0: operations[].vehicleDependentParameters (list of strings).
+        operation_parameters = {}
+        for x in operations:
+            if isinstance(x, dict) and x.get("name"):
+                vdp = x.get("vehicleDependentParameters")
+                if isinstance(vdp, list):
+                    # v1.2.0 spec: array of {"name": "<field>"} objects.
+                    names = [str(v.get("name")) if isinstance(v, dict) else str(v)
+                             for v in vdp if (v.get("name") if isinstance(v, dict) else v)]
+                    if names:
+                        operation_parameters[str(x["name"])] = names
         battery_soc = safe_float(first(
             charging,
             "status.battery.stateOfChargeInPercent",
@@ -366,6 +385,7 @@ class VehicleState:
             charge_target=charge_target, charge_mode=charge_mode,
             charging_power=charging_power, remaining_charging_time=remaining_charging_time,
             charge_type=charge_type, plug_lock_state=plug_lock_state,
+            charging_error_reason=charging_error_reason, operation_parameters=operation_parameters,
             charging_captured_at=charging_captured, fuel_captured_at=fuel_captured,
             odometer_captured_at=odo_captured, api_errors=errors,
             supported_operations=[(x.get("name") if isinstance(x, dict) else str(x)) for x in operations],

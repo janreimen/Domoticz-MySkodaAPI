@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 """
-<plugin key="MySkodaAPI" name="MySkoda API Integration" author="Jan Reimen" version="0.4.4.3" externallink="https://github.com/janreimen/Domoticz-MySkodaAPI">
+<plugin key="MySkodaAPI" name="MySkoda API Integration" author="Jan Reimen" version="0.4.4.4" externallink="https://github.com/janreimen/Domoticz-MySkodaAPI">
   <description>
     <h2>MySkoda API Integration</h2><br/>
     Integration with the official Škoda MySkoda Public API: telemetry is
@@ -862,7 +862,7 @@ class BasePlugin:
             if self.devices and self.cached_state is not None:
                 self.devices.restore_selector(unit, self.cached_state)
             elif self.devices and self.cached_state is None:
-                self.logger.Verbose(
+                self.logger.Log(
                     "Not restoring unit {}: no cached vehicle state yet"
                     .format(unit)
                 )
@@ -1072,7 +1072,7 @@ class BasePlugin:
             return
 
         if self.cached_state is None:
-            self.logger.Basic(
+            self.logger.Log(
                 "Not restoring {}: no cached vehicle state yet; "
                 "the selector will remain at its current value until "
                 "the next successful poll".format(key)

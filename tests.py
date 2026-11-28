@@ -334,7 +334,7 @@ class DeviceModelTests(unittest.TestCase):
 
     def test_all_units_are_contiguous(self):
         from constants import UNITS
-        self.assertEqual(sorted(UNITS.values()), list(range(1, 52)))
+        self.assertEqual(sorted(UNITS.values()), list(range(1, 53)))
 
 
 class DistanceDeltaTests(unittest.TestCase):
@@ -497,7 +497,7 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(UNITS["air_conditioning_control"], 49)
         self.assertEqual(UNITS["active_ventilation_control"], 50)
         self.assertEqual(UNITS["auxiliary_heating_control"], 51)
-        self.assertEqual(sorted(UNITS.values()), list(range(1, 52)))
+        self.assertEqual(sorted(UNITS.values()), list(range(1, 53)))
 
     def test_writable_units(self):
         from constants import UNITS, WRITABLE_UNITS
@@ -694,6 +694,59 @@ class OperationsIncludeTests(unittest.TestCase):
         self.assertNotIn("operations", urls[1])
         self.assertNotIn("operations", urls[2])
         self.assertFalse(api.include_optional)
+
+
+class ApiV12Tests(unittest.TestCase):
+    @staticmethod
+    def _state(charging=None, operations=None):
+        vehicle = {"info": {"name": "Car"}}
+        if charging is not None:
+            vehicle["charging"] = {"status": charging}
+        if operations is not None:
+            vehicle["operations"] = operations
+        return VehicleState.from_api({"vehicle": vehicle})
+
+    def test_charging_error_state_and_reason(self):
+        st = self._state({"state": "CHARGING_ERROR", "chargingErrorReason": "NO_GRID_VOLTAGE"})
+        self.assertEqual(st.charging_state, "CHARGING_ERROR")
+        self.assertEqual(st.charging_error_reason, "NO_GRID_VOLTAGE")
+        self.assertEqual(DeviceManager._error_reason(st), "NO_GRID_VOLTAGE")
+
+    def test_no_reason_means_none(self):
+        st = self._state({"state": "CHARGING"})
+        self.assertEqual(st.charging_error_reason, "")
+        self.assertEqual(DeviceManager._error_reason(st), "NONE")
+
+    def test_charging_error_maps_to_error_label(self):
+        from unittest.mock import MagicMock
+        m = DeviceManager(MagicMock(), {})
+        m._update = MagicMock()
+        m._update_selector("charging_state", "CHARGING_ERROR")
+        lvl = m._update.call_args[0][1]
+        names = DeviceManager.SELECTOR_OPTIONS["selector_charging"]["LevelNames"].split("|")
+        self.assertEqual(names[lvl // 10], "Error")
+
+    def test_vehicle_dependent_parameters(self):
+        st = self._state(operations=[
+            {"name": "startAuxiliaryHeating", "vehicleDependentParameters": [{"name": "targetTemperature"}, {"name": "startMode"}]},
+            {"name": "stopAuxiliaryHeating"},
+        ])
+        self.assertEqual(st.supported_operations, ["startAuxiliaryHeating", "stopAuxiliaryHeating"])
+        self.assertEqual(DeviceManager._operations(st),
+                         "startAuxiliaryHeating(targetTemperature/startMode),stopAuxiliaryHeating")
+
+    def test_empty_parameters_list_is_plain_name(self):
+        st = self._state(operations=[{"name": "startAuxiliaryHeating", "vehicleDependentParameters": []}])
+        self.assertEqual(DeviceManager._operations(st), "startAuxiliaryHeating")
+
+    def test_malformed_parameters_ignored(self):
+        st = self._state(operations=[{"name": "x", "vehicleDependentParameters": "bad"}, "y"])
+        self.assertEqual(DeviceManager._operations(st), "x,y")
+
+    def test_cached_state_without_new_fields_loads(self):
+        st = VehicleState.from_dict({"charging_state": "CHARGING"})
+        self.assertEqual(st.charging_error_reason, "")
+        self.assertEqual(st.operation_parameters, {})
 
 
 class DerivedTelemetryTests(unittest.TestCase):

@@ -1,6 +1,6 @@
 MySkoda API Integration for Domoticz
 
-**Version 0.4.4.3**
+**Version 0.4.4.4**
 
 A Domoticz Python plugin for the official Škoda MySkoda Public API: vehicle telemetry is always read-only, plus three optional, off-by-default remote commands.
 
@@ -9,7 +9,7 @@ A Domoticz Python plugin for the official Škoda MySkoda Public API: vehicle tel
 - Vehicle telemetry is always read-only; three remote commands (Air Conditioning, Active Ventilation, Auxiliary Heating Control) are opt-in and off by default - see "Remote vehicle commands" below.
 - Authentication with the API's `X-API-Key` header.
 - Current API response format with `vehicle` data and optional partial-response `errors`.
-- Retry handling for HTTP 429 and transient 5xx responses.
+- Retry handling for transient 5xx responses; HTTP 429 is scheduled by the plugin instead of retried inline.
 - `Retry-After` and exponential backoff support.
 - Last-known-good vehicle state cache.
 - API rate-limit and API-key expiry diagnostics.
@@ -20,7 +20,7 @@ A Domoticz Python plugin for the official Škoda MySkoda Public API: vehicle tel
 - Charging, battery, climate, security, fuel and telemetry diagnostics.
 - Charging power, remaining charging time and charge type (AC/DC), sourced from the same charging data already polled - no extra API call.
 - Python standard library only; no third-party runtime dependencies.
-- Existing Domoticz units 1–44 are preserved for upgrade compatibility; units 45–47 are new in 0.4.3.1-001-alpha, unit 48 in 0.4.3.1-003-alpha, unit 49 (Air Conditioning Control) in 0.4.4.0, and units 50–51 (Active Ventilation / Auxiliary Heating Control) in 0.4.4.002.
+- Existing Domoticz units 1–44 are preserved for upgrade compatibility; units 45–47 are new in 0.4.3.1-001-alpha, unit 48 in 0.4.3.1-003-alpha, unit 49 (Air Conditioning Control) in 0.4.4.0, units 50–51 (Active Ventilation / Auxiliary Heating Control) in 0.4.4.002, and unit 52 (Charging Error Reason) in 0.4.4.4.
 
 ## Requirements
 
@@ -149,6 +149,7 @@ The plugin deliberately keeps the established unit numbers:
 | 49 | Air Conditioning Control — writable; see "Remote vehicle commands" |
 | 50 | Active Ventilation Control — writable; see "Remote vehicle commands" |
 | 51 | Auxiliary Heating Control — writable; see "Remote vehicle commands" |
+| 52 | Charging Error Reason |
 
 ### Distance tracking and Domoticz statistics
 
@@ -201,6 +202,20 @@ The v1.1.0 release notes also clarify two things about the *derived* charging st
 
 Both new fields are optional, so vehicles/accounts on an older API revision will simply have `charging_connected` fall back to the existing heuristic and `plug_lock_state` stay `Unknown`.
 
+### Unit 52 — Charging Error Reason (0.4.4.4, API v1.2.0)
+
+MyŠkoda API v1.2.0 adds a `CHARGING_ERROR` value to the derived charging state (`charging.status.state`). It is reported when the vehicle signals a charging error while the cable is still connected, for example when a phase of the charging station is switched off during charging. Previously the state was simply omitted in that case.
+
+- **Unit 30 — Charging State** shows `CHARGING_ERROR` as **Error**.
+- **Unit 52 — Charging Error Reason** shows the optional `charging.status.chargingErrorReason` (for example `NO_GRID_VOLTAGE`, `ERROR_LOCK`, `ERROR_CHARGING_SYSTEM`), or `NONE` when no reason is reported. The API lists many possible values and says new ones may be added, so the plugin displays whatever the vehicle reports without translating it.
+- **Unit 41 — Supported Operations** now also shows the API's new `vehicleDependentParameters`, e.g. `startAuxiliaryHeating(targetTemperature/startMode)`. The plugin itself never sends `targetTemperature` or `startMode` when starting Auxiliary Heating, so the API's new 422 for unsupported fields does not affect it.
+
+### Charging State and Charge Mode mapping (0.4.4.3)
+
+Charging State (unit 30) maps every value the API documents: `CONNECT_CABLE`, `READY_FOR_CHARGING` and `NOT_READY_FOR_CHARGING` show as *Not Charging*; `CHARGING` as *Charging*; `CONSERVING`, `DISCHARGING` and `CHARGING_INTERRUPTED` have their own labels. Charge Mode (unit 35) maps `MANUAL` to *Manual*; `TIMER`, `TIMER_CHARGING_WITH_CLIMATISATION` and `PREFERRED_CHARGING_TIMES` to *Scheduled*; `ONLY_OWN_CURRENT`, `IMMEDIATE_DISCHARGING` and `HOME_STORAGE_CHARGING` to *Other*. A value the plugin does not know shows as *Unknown*.
+
+Unit 41 (Supported Operations) relies on the API's `operations` part, which the plugin now requests with every poll. If the API ever rejects it with HTTP 400, the plugin retries once without it and stops requesting it until the next restart.
+
 ### Units 49–51 — Remote vehicle commands (0.4.4.0 / 0.4.4.002)
 
 - **Unit 49 — Air Conditioning Control** (0.4.4.0): `On` sends `POST {vehicle}/air-conditioning/start` with a target temperature of 21°C; `Off` sends `.../stop`.
@@ -246,7 +261,7 @@ X-API-Key: <your-api-key>
 
 The integration also consumes API response headers such as API-key expiry and rate-limit information when available.
 
-Transient failures are retried. HTTP 429 and server-side 5xx responses use bounded retry/backoff logic, and `Retry-After` is honored when supplied.
+Transient server errors (500, 502, 503, 504) are retried with bounded backoff, honouring `Retry-After` up to 60 seconds; a longer `Retry-After` is not waited out inside the poll. HTTP 429 is never retried inline: the plugin backs off and tries again on its own schedule, honouring `Retry-After`, so Domoticz is not blocked and API quota is not wasted.
 
 A successful HTTP 200 response may still contain partial-data errors. Such errors do not automatically invalidate usable vehicle data.
 
@@ -308,15 +323,15 @@ Before publishing a release:
 git status --short --ignored
 git add .
 git status
-git commit -m "Release 0.4.4.3"
-git tag -a 0.4.4.3 -m "Release 0.4.4.2"
+git commit -m "Release 0.4.4.4"
+git tag -a 0.4.4.4 -m "Release 0.4.4.4"
 ```
 
 Then push the actual repository branch and tag:
 
 ```bash
 git push origin <branch>
-git push origin 0.4.4.3
+git push origin 0.4.4.4
 ```
 
 Do not assume the branch is `master` or `main`; check with:

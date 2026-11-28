@@ -56,6 +56,8 @@ class DeviceManager:
         ("charging_power", "Charging Power", "Custom Sensor", "custom_kw"),
         ("remaining_charging_time", "Remaining Charging Time", "Custom Sensor", "custom_minutes"),
         ("charge_type", "Charge Type", "Text", "text"),
+        # New in 0.4.4.4 (API v1.2.0): reason reported with CHARGING_ERROR.
+        ("charging_error_reason", "Charging Error Reason", "Text", "text"),
         # New in 0.4.3.1-003-alpha (v1.1.0 API: plugLockState). Reuses the
         # selector_security_lock mode already defined for doors_locked below -
         # same Unknown|Locked|Unlocked shape, same meaning.
@@ -129,7 +131,7 @@ class DeviceManager:
     SELECTOR_LEVEL_OVERRIDES = {
         "charging_state": {
             "NOT_READY_FOR_CHARGING": 10, "CONNECT_CABLE": 10, "READY_FOR_CHARGING": 10,
-            "CHARGING": 20, "CONSERVING": 60, "DISCHARGING": 70, "CHARGING_INTERRUPTED": 80,
+            "CHARGING": 20, "CHARGING_ERROR": 50, "CONSERVING": 60, "DISCHARGING": 70, "CHARGING_INTERRUPTED": 80,
         },
         "charge_mode": {
             "IMMEDIATE": 10, "TIMER": 20, "TIMER_CHARGING_WITH_CLIMATISATION": 20,
@@ -446,10 +448,21 @@ class DeviceManager:
         return ",".join(values)[:250]
 
     @staticmethod
+    def _error_reason(state):
+        # chargingErrorReason is only present with CHARGING_ERROR (API v1.2.0).
+        reason = (getattr(state, "charging_error_reason", "") or "").strip()
+        return reason if reason else "NONE"
+
+    @staticmethod
     def _operations(state):
         if not state.supported_operations:
             return "NONE"
-        return ",".join(str(x) for x in state.supported_operations)[:250]
+        params = getattr(state, "operation_parameters", None) or {}
+        parts = []
+        for name in state.supported_operations:
+            extra = params.get(name)
+            parts.append("{}({})".format(name, "/".join(extra)) if extra else str(name))
+        return ",".join(parts)[:250]
 
     # ---- full update ----------------------------------------------------------
 
@@ -526,6 +539,7 @@ class DeviceManager:
         self._update_custom_numeric("charging_power", state.charging_power, self.CUSTOM_KW_OPTIONS, decimals=1)
         self._update_custom_numeric("remaining_charging_time", state.remaining_charging_time, self.CUSTOM_MINUTES_OPTIONS)
         self.update_text("charge_type", self._normalized(state.charge_type))
+        self.update_text("charging_error_reason", self._error_reason(state))
         self._update_selector("plug_lock_state", self._locked_text(state.plug_lock_state))
         self.update_text("charging_captured", state.charging_captured_at or "UNKNOWN")
         self.update_text("fuel_captured", state.fuel_captured_at or "UNKNOWN")

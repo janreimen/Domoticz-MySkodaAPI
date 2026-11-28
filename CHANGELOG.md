@@ -13,7 +13,31 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 
 # Release History
 
-## [0.4.4.3] - DRAFT (not tagged, not released)
+## [0.4.4.4] - 2026-11-29
+
+Adds support for MyŠkoda Public API v1.2.0 (changelog: https://public.api.connect.skoda-auto.cz/docs/changelog). Built on 0.4.4.3.
+
+### Added
+- **`CHARGING_ERROR` charging state.** The API now reports this when the vehicle signals a charging error while the cable is connected (for example a charging-station phase switched off). The Charging State selector shows it as "Error".
+- **New device, unit 52 "Charging Error Reason"** (Text). Shows `chargingErrorReason` (for example `ERROR_CHARGING_SYSTEM`, `ERROR_LOCK`, `NO_GRID_VOLTAGE`) while a charging error is active, otherwise `NONE`. Appended after unit 51, so existing units are unchanged.
+- **Supported Operations (unit 41) now shows `vehicleDependentParameters`**, for example `startAuxiliaryHeating(targetTemperature/startMode)`.
+
+### Notes
+- The plugin never sends `targetTemperature` or `startMode` with auxiliary heating, so the new 422 `operation-not-supported` behaviour for those fields does not affect it.
+- Verified against the v1.2.0 OpenAPI spec: `chargingErrorReason` is part of `charging.status`, and `vehicleDependentParameters` is an array of `{name}` objects. Unknown reason values are shown as-is.
+
+### Docs
+- README: unit 52, v1.2.0 section, charging mapping, retry and `operations` behaviour. ROADMAP: 0.4.4.3/0.4.4.4 entries; lock/unlock marked as not offered by the API.
+
+### Fixed
+- A click on a control or selector before the first successful poll logs "no cached vehicle state" at normal log level again (it was hidden unless Debug was On, so the click looked like it did nothing). This also fixes the one failing test carried since 0.4.4.2.
+
+### Tests
+- 87 tests (was 80), all passing.
+
+---
+
+## [0.4.4.3] - 2026-11-18
 
 ### Fixed
 - **Charging state and charge mode selectors showed "Unknown"** for most real API values. All MyŠkoda enum values (CONNECT_CABLE, READY_FOR_CHARGING, CONSERVING, DISCHARGING, CHARGING_INTERRUPTED; MANUAL, TIMER, TIMER_CHARGING_WITH_CLIMATISATION, PREFERRED_CHARGING_TIMES, ONLY_OWN_CURRENT, IMMEDIATE_DISCHARGING, HOME_STORAGE_CHARGING) now map to a label. Charge-mode "Scheduled"/"Other" were previously swapped. New labels Conserving/Discharging/Interrupted were appended to the charging selector; existing level numbers are unchanged.

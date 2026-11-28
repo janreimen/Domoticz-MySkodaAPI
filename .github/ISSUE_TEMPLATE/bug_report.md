@@ -16,7 +16,7 @@ body:
     attributes:
       label: Plugin version
       description: The exact version shown by your installation.
-      placeholder: "e.g. 0.4.4.3"
+      placeholder: "e.g. 0.4.4.4"
     validations:
       required: true
 
