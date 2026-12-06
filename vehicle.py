@@ -99,6 +99,7 @@ class VehicleState:
     plug_lock_state: Optional[bool] = None
     charging_error_reason: str = ""
     operation_parameters: dict = field(default_factory=dict)
+    operations_requiring_spin: list = field(default_factory=list)
     charging_captured_at: str = ""
     fuel_captured_at: str = ""
     odometer_captured_at: str = ""
@@ -238,6 +239,11 @@ class VehicleState:
             charging_error_reason = ""
         # API v1.2.0: operations[].vehicleDependentParameters (list of strings).
         operation_parameters = {}
+        # API v1.3.0: operations[].requiresSpin - the request must carry the S-PIN.
+        operations_requiring_spin = [
+            str(x["name"]) for x in operations
+            if isinstance(x, dict) and x.get("name") and x.get("requiresSpin") is True
+        ]
         for x in operations:
             if isinstance(x, dict) and x.get("name"):
                 vdp = x.get("vehicleDependentParameters")
@@ -386,6 +392,7 @@ class VehicleState:
             charging_power=charging_power, remaining_charging_time=remaining_charging_time,
             charge_type=charge_type, plug_lock_state=plug_lock_state,
             charging_error_reason=charging_error_reason, operation_parameters=operation_parameters,
+            operations_requiring_spin=operations_requiring_spin,
             charging_captured_at=charging_captured, fuel_captured_at=fuel_captured,
             odometer_captured_at=odo_captured, api_errors=errors,
             supported_operations=[(x.get("name") if isinstance(x, dict) else str(x)) for x in operations],

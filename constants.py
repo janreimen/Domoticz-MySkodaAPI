@@ -1,4 +1,4 @@
-PLUGIN_VERSION = "0.4.4.4"
+PLUGIN_VERSION = "0.4.4.5"
 PLUGIN_KEY = "MySkodaAPI"
 PLUGIN_NAME = "MySkoda API Integration"
 PLUGIN_URL = "https://github.com/janreimen/Domoticz-MySkodaAPI"
@@ -80,7 +80,7 @@ UNITS = {
     # 49 for the same upgrade-safety reason as above.
     "active_ventilation_control": 50,
     "auxiliary_heating_control": 51,
-    # New in 0.4.4.4 (API v1.2.0: chargingErrorReason), appended after 51.
+    # New in 0.4.4.5 (API v1.2.0: chargingErrorReason), appended after 51.
     "charging_error_reason": 52,
 }
 

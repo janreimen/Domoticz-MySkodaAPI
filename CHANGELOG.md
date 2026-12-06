@@ -13,6 +13,29 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 
 # Release History
 
+## [0.4.4.5] - DRAFT (not tagged, not released)
+
+Adapts the plugin to MyŠkoda Public API v1.3.0 (changelog: https://public.api.connect.skoda-auto.cz/docs/changelog). Built on 0.4.4.4.
+
+### Added
+- **Supported Operations (unit 41) shows `requiresSpin`.** Operations that need the S-PIN carry an `[S-PIN]` marker (currently only `startAuxiliaryHeating`, which the plugin already handles with the PIN from the hardware settings).
+- **`setChargingCurrent` is listed** in Supported Operations on vehicles that offer it, with its parameter (`chargingCurrent` or `maxChargingCurrentAmpere`). An empty parameter list, which the API uses while charging settings cannot be retrieved, shows the plain name. The plugin does not send this operation yet.
+
+### Fixed
+- **Supported Operations could be cut off.** The text is limited to 250 characters and a vehicle with all 12 operations plus parameters exceeds it. The plugin now drops parameter details first, then the `[S-PIN]` markers, so the operation names always stay complete.
+
+### Notes
+- No new device, no new setting, no changed command behaviour. The API's `include` list is unchanged.
+- Verified against the v1.3.0 OpenAPI file: `requiresSpin` is a required boolean on every operation, and `vehicleDependentParameters` of `setChargingCurrent` names `chargingCurrent` or `maxChargingCurrentAmpere`. The plugin only honours `requiresSpin` when it is exactly `true` and ignores unknown shapes.
+
+### Docs
+- README: new Unit 41 section. ROADMAP: 0.4.4.5 entry; `charging/current` added to the 0.4.5.0 charging commands.
+
+### Tests
+- 91 tests (was 87), all passing.
+
+---
+
 ## [0.4.4.4] - 2026-11-29
 
 Adds support for MyŠkoda Public API v1.2.0 (changelog: https://public.api.connect.skoda-auto.cz/docs/changelog). Built on 0.4.4.3.

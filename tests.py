@@ -735,6 +735,43 @@ class ApiV12Tests(unittest.TestCase):
         self.assertEqual(DeviceManager._operations(st),
                          "startAuxiliaryHeating(targetTemperature/startMode),stopAuxiliaryHeating")
 
+    def test_requires_spin_marker_and_setchargingcurrent(self):
+        st = self._state(operations=[
+            {"name": "startAuxiliaryHeating", "requiresSpin": True,
+             "vehicleDependentParameters": [{"name": "targetTemperature"}]},
+            {"name": "stopAuxiliaryHeating", "requiresSpin": False},
+            {"name": "setChargingCurrent",
+             "vehicleDependentParameters": [{"name": "maxChargingCurrentAmpere"}]},
+        ])
+        self.assertEqual(st.operations_requiring_spin, ["startAuxiliaryHeating"])
+        self.assertEqual(
+            DeviceManager._operations(st),
+            "startAuxiliaryHeating[S-PIN](targetTemperature),stopAuxiliaryHeating,"
+            "setChargingCurrent(maxChargingCurrentAmpere)")
+
+    def test_setchargingcurrent_with_empty_parameters_is_plain_name(self):
+        # v1.3.0: the list stays empty while charging settings cannot be retrieved.
+        st = self._state(operations=[{"name": "setChargingCurrent", "vehicleDependentParameters": []}])
+        self.assertEqual(DeviceManager._operations(st), "setChargingCurrent")
+
+    def test_requires_spin_must_be_true_boolean(self):
+        st = self._state(operations=[{"name": "x", "requiresSpin": "true"}])
+        self.assertEqual(st.operations_requiring_spin, [])
+
+    def test_full_operation_list_fits_250_chars_and_keeps_all_names(self):
+        names = ["startCharging", "stopCharging", "setChargingLimit", "setChargeMode",
+                 "setChargingCurrent", "updateChargingProfile", "startAirConditioning",
+                 "stopAirConditioning", "startAuxiliaryHeating", "stopAuxiliaryHeating",
+                 "startActiveVentilation", "stopActiveVentilation"]
+        ops = [{"name": n} for n in names]
+        ops[4]["vehicleDependentParameters"] = [{"name": "maxChargingCurrentAmpere"}]
+        ops[8].update({"requiresSpin": True,
+                       "vehicleDependentParameters": [{"name": "targetTemperature"}, {"name": "startMode"}]})
+        text = DeviceManager._operations(self._state(operations=ops))
+        self.assertLessEqual(len(text), 250)
+        for n in names:
+            self.assertIn(n, text)
+
     def test_empty_parameters_list_is_plain_name(self):
         st = self._state(operations=[{"name": "startAuxiliaryHeating", "vehicleDependentParameters": []}])
         self.assertEqual(DeviceManager._operations(st), "startAuxiliaryHeating")

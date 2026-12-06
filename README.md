@@ -1,6 +1,6 @@
 MySkoda API Integration for Domoticz
 
-**Version 0.4.4.4**
+**Version 0.4.4.5**
 
 A Domoticz Python plugin for the official Škoda MySkoda Public API: vehicle telemetry is always read-only, plus three optional, off-by-default remote commands.
 
@@ -210,6 +210,17 @@ MyŠkoda API v1.2.0 adds a `CHARGING_ERROR` value to the derived charging state 
 - **Unit 52 — Charging Error Reason** shows the optional `charging.status.chargingErrorReason` (for example `NO_GRID_VOLTAGE`, `ERROR_LOCK`, `ERROR_CHARGING_SYSTEM`), or `NONE` when no reason is reported. The API lists many possible values and says new ones may be added, so the plugin displays whatever the vehicle reports without translating it.
 - **Unit 41 — Supported Operations** now also shows the API's new `vehicleDependentParameters`, e.g. `startAuxiliaryHeating(targetTemperature/startMode)`. The plugin itself never sends `targetTemperature` or `startMode` when starting Auxiliary Heating, so the API's new 422 for unsupported fields does not affect it.
 
+### Supported Operations — S-PIN marker and new operations (0.4.4.5, API v1.3.0)
+
+API v1.3.0 adds two things to the `operations` list that feeds **Unit 41 — Supported Operations**:
+
+- **`requiresSpin`** per operation. Operations that need the vehicle's S-PIN in the request show `[S-PIN]` after their name. Currently only `startAuxiliaryHeating` does, which matches what the plugin already does (it sends the PIN configured in the hardware settings, and only when starting).
+- **`setChargingCurrent`** is a new operation on vehicles with charging support. Its parameter, either `chargingCurrent` or `maxChargingCurrentAmpere` depending on the vehicle, is shown in brackets. The API leaves the parameter list empty while the vehicle's charging settings cannot be retrieved, in which case only the name is shown. The plugin only **lists** this operation; it does not send it yet (see ROADMAP). For reference, the API accepts exactly one of `chargingCurrent` (`REDUCED` or `MAXIMUM`) or `maxChargingCurrentAmpere` (5, 10, 13 or 32 A) on `PUT /api/v1/vehicles/{vin}/charging/current`.
+
+Unit 41 holds at most 250 characters. With all 12 operations listed it first drops the parameter details, then the `[S-PIN]` markers, so the operation names are never cut off.
+
+Example: `startAuxiliaryHeating[S-PIN](targetTemperature/startMode),stopAuxiliaryHeating,setChargingCurrent(maxChargingCurrentAmpere)`
+
 ### Charging State and Charge Mode mapping (0.4.4.3)
 
 Charging State (unit 30) maps every value the API documents: `CONNECT_CABLE`, `READY_FOR_CHARGING` and `NOT_READY_FOR_CHARGING` show as *Not Charging*; `CHARGING` as *Charging*; `CONSERVING`, `DISCHARGING` and `CHARGING_INTERRUPTED` have their own labels. Charge Mode (unit 35) maps `MANUAL` to *Manual*; `TIMER`, `TIMER_CHARGING_WITH_CLIMATISATION` and `PREFERRED_CHARGING_TIMES` to *Scheduled*; `ONLY_OWN_CURRENT`, `IMMEDIATE_DISCHARGING` and `HOME_STORAGE_CHARGING` to *Other*. A value the plugin does not know shows as *Unknown*.
@@ -323,15 +334,15 @@ Before publishing a release:
 git status --short --ignored
 git add .
 git status
-git commit -m "Release 0.4.4.4"
-git tag -a 0.4.4.4 -m "Release 0.4.4.4"
+git commit -m "Release 0.4.4.5"
+git tag -a 0.4.4.5 -m "Release 0.4.4.5"
 ```
 
 Then push the actual repository branch and tag:
 
 ```bash
 git push origin <branch>
-git push origin 0.4.4.4
+git push origin 0.4.4.5
 ```
 
 Do not assume the branch is `master` or `main`; check with:

@@ -455,14 +455,34 @@ class DeviceManager:
 
     @staticmethod
     def _operations(state):
+        """Supported Operations text (max 250 chars).
+
+        Full form: name[S-PIN](param/param). If that is too long (the API now
+        lists up to 12 operations), drop the parameter details, then the
+        markers, then truncate - the operation names always come first.
+        """
         if not state.supported_operations:
             return "NONE"
         params = getattr(state, "operation_parameters", None) or {}
-        parts = []
-        for name in state.supported_operations:
-            extra = params.get(name)
-            parts.append("{}({})".format(name, "/".join(extra)) if extra else str(name))
-        return ",".join(parts)[:250]
+        pin = set(getattr(state, "operations_requiring_spin", None) or [])
+
+        def build(with_params, with_pin):
+            parts = []
+            for name in state.supported_operations:
+                text = str(name)
+                if with_pin and name in pin:
+                    text += "[S-PIN]"
+                extra = params.get(name)
+                if with_params and extra:
+                    text += "({})".format("/".join(extra))
+                parts.append(text)
+            return ",".join(parts)
+
+        for with_params, with_pin in ((True, True), (False, True), (False, False)):
+            text = build(with_params, with_pin)
+            if len(text) <= 250:
+                return text
+        return text[:250]
 
     # ---- full update ----------------------------------------------------------
 

@@ -2,7 +2,7 @@
 
 The roadmap describes the intended future development of **Domoticz-MySkodaAPI**.
 
-The project is currently at **0.4.4.4 — Released**.
+The project is currently at **0.4.4.5 — Development draft (not yet released)**.
 
 The roadmap deliberately separates:
 
@@ -15,9 +15,13 @@ Features are **not considered implemented** until they are released in a version
 
 ---
 
-# Current State — 0.4.4.4
+# Current State — 0.4.4.5
 
 Changed Device Type for units 24 and 25 : custom Meter instead of Counting Meter (RFX Meter)
+
+## 0.4.4.5 - API v1.3.0 support (draft, not released)
+
+Reads the two v1.3.0 additions to `operations`: `requiresSpin` (shown as `[S-PIN]` in Supported Operations, unit 41) and the new `setChargingCurrent` operation with its `vehicleDependentParameters` (`chargingCurrent` or `maxChargingCurrentAmpere`). The unit 41 text is now length-safe for the full list of 12 operations. Verified against the v1.3.0 OpenAPI file. No new commands: sending `setChargingCurrent` (`PUT /api/v1/vehicles/{vin}/charging/current`) joins the charging commands planned for 0.4.5.0.
 
 ## 0.4.4.4 - API v1.2.0 support (released 2026-11-29)
 
@@ -28,7 +32,7 @@ Adds `CHARGING_ERROR` to the Charging State selector, new unit 52 (Charging Erro
 * Charging State and Charge Mode selectors now map every value in the API spec (previously most showed "Unknown"; Charge Mode "Scheduled"/"Other" were swapped).
 * HTTP 429 is no longer retried inline; inline retries for 5xx are skipped when `Retry-After` exceeds 60 s.
 * `operations` is requested in `include` (falls back automatically on HTTP 400).
-* Deferred to 0.4.5.0 (needs testers with electric models): electric-model fields the plugin does not read yet and the charging commands (`charging/start`, `charging/stop`, `charging/limit`, `charging/mode`). Starting auxiliary heating with `targetTemperature` / `startMode`, gated on `vehicleDependentParameters`, is a candidate too.
+* Deferred to 0.4.5.0 (needs testers with electric models): electric-model fields the plugin does not read yet and the charging commands (`charging/start`, `charging/stop`, `charging/limit`, `charging/mode`, and as of API v1.3.0 `charging/current`, which takes exactly one of `chargingCurrent` = `REDUCED`/`MAXIMUM` or `maxChargingCurrentAmpere` = 5/10/13/32, whichever the vehicle lists). Starting auxiliary heating with `targetTemperature` / `startMode`, gated on `vehicleDependentParameters`, is a candidate too.
 
 ## 0.4.4.2 - Elroq (pure BEV) fixes and logging levels
 
