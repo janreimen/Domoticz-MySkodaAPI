@@ -19,7 +19,7 @@ Features are **not considered implemented** until they are released in a version
 
 Changed Device Type for units 24 and 25 : custom Meter instead of Counting Meter (RFX Meter)
 
-## 0.4.4.5 - API v1.3.0 support (draft, not released)
+## 0.4.4.5 - API v1.3.0 support (released 2026-12-06)
 
 Reads the two v1.3.0 additions to `operations`: `requiresSpin` (shown as `[S-PIN]` in Supported Operations, unit 41) and the new `setChargingCurrent` operation with its `vehicleDependentParameters` (`chargingCurrent` or `maxChargingCurrentAmpere`). The unit 41 text is now length-safe for the full list of 12 operations. Verified against the v1.3.0 OpenAPI file. No new commands: sending `setChargingCurrent` (`PUT /api/v1/vehicles/{vin}/charging/current`) joins the charging commands planned for 0.4.5.0.
 

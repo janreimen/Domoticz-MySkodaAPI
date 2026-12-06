@@ -13,7 +13,7 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 
 # Release History
 
-## [0.4.4.5] - DRAFT (not tagged, not released)
+## [0.4.4.5] - 2026-12-06
 
 Adapts the plugin to MyŠkoda Public API v1.3.0 (changelog: https://public.api.connect.skoda-auto.cz/docs/changelog). Built on 0.4.4.4.
 
