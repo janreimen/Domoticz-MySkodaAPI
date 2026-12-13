@@ -36,10 +36,7 @@ UNITS = {
     "vehicle_state": 13,
     "parking_address": 14,
     "parking_gps": 15,
-    "air_conditioning": 16,
     "target_temperature": 17,
-    "auxiliary_heating": 18,
-    "active_ventilation": 19,
     "vehicle_captured": 20,
     "api_key_expiry": 21,
     "api_rate_limit": 22,
@@ -54,7 +51,6 @@ UNITS = {
     "battery_soc": 31,
     "electric_range": 32,
     "charging_connected": 33,
-    "charge_target": 34,
     "charge_mode": 35,
     "charging_captured": 36,
     "fuel_captured": 37,
@@ -85,6 +81,23 @@ UNITS = {
     # New in 0.4.5.0: writable Charge Target Control (setChargingLimit),
     # appended after 52 for the same upgrade-safety reason as above.
     "charge_target_control": 53,
+}
+
+# Units retired in 0.4.5.0. The numbers are never reused. The plugin no longer
+# creates or updates them but never deletes them either (that stays the
+# user's decision, see DeviceManager.find_retired_devices):
+#   16/18/19 - read-only climate selectors: showed no label or "Unknown" for
+#              real API values (COOLING, VENTILATION, PREHEATING, ...).
+#              Replaced by the Control units 49/50/51, which show the same
+#              state correctly and also work as plain displays.
+#   34       - Charge Target percentage: same value as Charge Target Control
+#              (unit 53).
+# unit -> (name it had, what to use instead)
+RETIRED_UNITS = {
+    16: ("Air Conditioning", "Air Conditioning Control (unit 49)"),
+    18: ("Auxiliary Heating", "Auxiliary Heating Control (unit 51)"),
+    19: ("Active Ventilation", "Active Ventilation Control (unit 50)"),
+    34: ("Charge Target", "Charge Target Control (unit 53)"),
 }
 
 # Units that onCommand() treats as real vehicle commands instead of

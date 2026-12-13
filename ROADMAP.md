@@ -21,6 +21,8 @@ Changed Device Type for units 24 and 25 : custom Meter instead of Counting Meter
 
 ## 0.4.5.0 - Charge Target Control (draft, not released)
 
+Also retires the redundant read-only units 16, 18, 19 and 34; the plugin no longer provisions them and leaves removal of the old devices to the user (see README, "Upgrading to 0.4.5.0").
+
 First charging command: unit 53 (Charge Target Control) sets the charge target through `PUT /api/v1/vehicles/{vin}/charging/limit` (`setChargingLimit`), 50–100% in steps of 10, gated by Enable Remote Commands like the climate commands. Requested by a user on GitHub (the vehicle lists `setChargingLimit` in Supported Operations). The remaining charging commands (`charging/start`, `charging/stop`, `charging/mode`, `charging/current`) stay planned and need testers with electric models.
 
 ## 0.4.4.5 - API v1.3.0 support (released 2026-12-06)

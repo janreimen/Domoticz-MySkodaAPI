@@ -20,7 +20,7 @@ A Domoticz Python plugin for the official Škoda MySkoda Public API: vehicle tel
 - Charging, battery, climate, security, fuel and telemetry diagnostics.
 - Charging power, remaining charging time and charge type (AC/DC), sourced from the same charging data already polled - no extra API call.
 - Python standard library only; no third-party runtime dependencies.
-- Existing Domoticz units 1–44 are preserved for upgrade compatibility; units 45–47 are new in 0.4.3.1-001-alpha, unit 48 in 0.4.3.1-003-alpha, unit 49 (Air Conditioning Control) in 0.4.4.0, units 50–51 (Active Ventilation / Auxiliary Heating Control) in 0.4.4.002, and unit 52 (Charging Error Reason) in 0.4.4.4.
+- Existing Domoticz units 1–44 are preserved for upgrade compatibility; units 45–47 are new in 0.4.3.1-001-alpha, unit 48 in 0.4.3.1-003-alpha, unit 49 (Air Conditioning Control) in 0.4.4.0, units 50–51 (Active Ventilation / Auxiliary Heating Control) in 0.4.4.002, unit 52 (Charging Error Reason) in 0.4.4.4, and unit 53 (Charge Target Control) in 0.4.5.0. Units 16, 18, 19 and 34 were retired in 0.4.5.0 (see "Upgrading to 0.4.5.0" below); their numbers are not reused.
 
 ## Requirements
 
@@ -113,10 +113,10 @@ The plugin deliberately keeps the established unit numbers:
 | 13 | Vehicle State |
 | 14 | Parking Address |
 | 15 | Parking GPS |
-| 16 | Air Conditioning |
+| 16 | *Retired in 0.4.5.0 — use unit 49* |
 | 17 | Target Temperature |
-| 18 | Auxiliary Heating |
-| 19 | Active Ventilation |
+| 18 | *Retired in 0.4.5.0 — use unit 51* |
+| 19 | *Retired in 0.4.5.0 — use unit 50* |
 | 20 | Vehicle Captured |
 | 21 | API Key Expiry |
 | 22 | API Rate Limit |
@@ -131,7 +131,7 @@ The plugin deliberately keeps the established unit numbers:
 | 31 | Battery SoC |
 | 32 | Electric Range |
 | 33 | Charging Connected |
-| 34 | Charge Target |
+| 34 | *Retired in 0.4.5.0 — use unit 53* |
 | 35 | Charge Mode |
 | 36 | Charging Captured |
 | 37 | Fuel Captured |
@@ -228,12 +228,38 @@ Charging State (unit 30) maps every value the API documents: `CONNECT_CABLE`, `R
 
 Unit 41 (Supported Operations) relies on the API's `operations` part, which the plugin now requests with every poll. If the API ever rejects it with HTTP 400, the plugin retries once without it and stops requesting it until the next restart.
 
+### Upgrading to 0.4.5.0: retired devices
+
+Four read-only devices were redundant or wrong and are no longer provided:
+
+| Retired unit | Name | Use instead |
+|---|---|---|
+| 16 | Air Conditioning | Air Conditioning Control (unit 49) |
+| 18 | Auxiliary Heating | Auxiliary Heating Control (unit 51) |
+| 19 | Active Ventilation | Active Ventilation Control (unit 50) |
+| 34 | Charge Target | Charge Target Control (unit 53) |
+
+Why: the three climate selectors showed no label or "Unknown" for real API values such as `COOLING`, `VENTILATION` or `PREHEATING`, while the Control units read the same API fields and show on/off correctly. The Control units update on every poll even with *Enable Remote Commands* Off, so they also work as plain read-only displays. The Charge Target percentage showed the same value as Charge Target Control.
+
+**The plugin does not delete anything.** It simply no longer creates or updates these four devices. On an existing install they stay in Domoticz and keep showing their **last value, frozen**, so do not trust them. Each start writes one line per leftover device to the log, for example `Retired device unit 16 (Air Conditioning) is no longer updated; use Air Conditioning Control (unit 49) instead and delete the old device in Setup > Devices when it is not needed any more`. A fresh install never creates them.
+
+**Before you delete the old devices**, check what still uses them: dashboards and floorplans, scenes and groups, dzVents, Lua, Blockly and notification rules, and any external system that reads them by idx or name. Point those at the new unit first. Deleting a device also removes its history graph, so keep the old one until you no longer need the history.
+
+**To remove the four old devices in the Domoticz web interface:**
+
+1. Open **Setup → Devices**.
+2. In the *Hardware* filter, pick this plugin's hardware. Find the rows named `<hardware name> - Air Conditioning`, `- Auxiliary Heating`, `- Active Ventilation` and `- Charge Target` (the Idx column shows the device number, and the Unit shows 16, 18, 19 and 34). Take care not to select the `… Control` devices, which have the same start of the name.
+3. Tick the boxes of the four rows (or use the red trash can on each row).
+4. Click **Delete** (the red button above the list) and confirm.
+
+If you delete a retired device by hand, the plugin does not recreate it.
+
 ### Unit 53 — Charge Target Control (0.4.5.0)
 
 Sets the vehicle's charge target. It is a selector with the levels **Unknown, 50%, 60%, 70%, 80%, 90%, 100%** and sends `PUT {vehicle}/charging/limit` with `{"targetStateOfChargeInPercent": <percent>}` (the API operation `setChargingLimit`). The spec says vehicles typically accept 50–100% in steps of 10, which is also what the MyŠkoda app offers, so those are the only choices.
 
 - It follows the same rules as the other control units: it only works with **Enable Remote Commands** set to On, and otherwise the selector snaps back to the reported value.
-- It shows the vehicle's **current** target (the same value as the read-only *Charge Target* percentage, unit 34, which stays unchanged). A target the selector cannot show, for example 85%, appears as *Unknown*.
+- It shows the vehicle's **current** target and replaces the old read-only *Charge Target* percentage (unit 34, retired). A target the selector cannot show, for example 85%, appears as *Unknown*.
 - When the API accepts the command (HTTP 202), the selector moves to the new value straight away. The vehicle confirms the new target on a later poll, and the selector then follows the reported value.
 - If the vehicle reports its supported operations and `setChargingLimit` is not among them (see *Supported Operations*, unit 41), the command is not sent and the selector snaps back. If the list is empty or unknown, the command is sent and the vehicle decides.
 - Selecting *Unknown* is not a command and just snaps back.

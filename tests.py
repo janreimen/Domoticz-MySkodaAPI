@@ -334,7 +334,9 @@ class DeviceModelTests(unittest.TestCase):
 
     def test_all_units_are_contiguous(self):
         from constants import UNITS
-        self.assertEqual(sorted(UNITS.values()), list(range(1, 54)))
+        from constants import RETIRED_UNITS
+        # Retired numbers (0.4.5.0) stay reserved and are never reused.
+        self.assertEqual(sorted(list(UNITS.values()) + list(RETIRED_UNITS)), list(range(1, 54)))
 
 
 class DistanceDeltaTests(unittest.TestCase):
@@ -497,7 +499,7 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(UNITS["air_conditioning_control"], 49)
         self.assertEqual(UNITS["active_ventilation_control"], 50)
         self.assertEqual(UNITS["auxiliary_heating_control"], 51)
-        self.assertEqual(sorted(UNITS.values()), list(range(1, 54)))
+        self.assertEqual(UNITS["charge_target_control"], 53)
 
     def test_writable_units(self):
         from constants import UNITS, WRITABLE_UNITS
@@ -520,17 +522,17 @@ class DeviceManagerLoggingTests(unittest.TestCase):
         from unittest.mock import MagicMock
         logger = MagicMock()
         manager = DeviceManager(logger, {})  # no Domoticz devices at all
-        manager.update_text("air_conditioning", "OFF")
+        manager.update_text("vehicle", "OFF")
         logger.Error.assert_called_once()
-        self.assertIn("air_conditioning", str(logger.Error.call_args[0][0]))
+        self.assertIn("vehicle", str(logger.Error.call_args[0][0]))
 
     def test_update_to_existing_device_does_not_log_error(self):
         from unittest.mock import MagicMock
         from constants import UNITS
         logger = MagicMock()
         device = MagicMock()
-        manager = DeviceManager(logger, {UNITS["air_conditioning"]: device})
-        manager.update_text("air_conditioning", "OFF")
+        manager = DeviceManager(logger, {UNITS["vehicle"]: device})
+        manager.update_text("vehicle", "OFF")
         logger.Error.assert_not_called()
         device.Update.assert_called_once()
 
@@ -888,6 +890,82 @@ class ChargeTargetControlTests(unittest.TestCase):
         for value, label in ((50, "50%"), (80.0, "80%"), (100, "100%"), (85, "Unknown"), (None, "Unknown")):
             m._update_selector("charge_target_control", DeviceManager._charge_limit_text(value))
             self.assertEqual(names[m._update.call_args[0][1] // 10], label, value)
+
+
+class RetiredUnitsTests(unittest.TestCase):
+    """0.4.5.0: units 16, 18, 19 and 34 are retired: no longer provisioned, never deleted."""
+
+    RETIRED = {16: "Air Conditioning", 18: "Auxiliary Heating", 19: "Active Ventilation", 34: "Charge Target"}
+
+    def test_retired_units_are_not_provisioned(self):
+        from constants import RETIRED_UNITS, UNITS
+        self.assertEqual({u: n for u, (n, _r) in RETIRED_UNITS.items()}, self.RETIRED)
+        self.assertTrue(set(RETIRED_UNITS).isdisjoint(UNITS.values()))
+        defined = {UNITS[k] for k, _n, _t, _m in DeviceManager.DEFINITIONS}
+        self.assertTrue(set(RETIRED_UNITS).isdisjoint(defined))
+
+    def test_replacements_exist(self):
+        from constants import RETIRED_UNITS, UNITS
+        for unit, (_name, replacement) in RETIRED_UNITS.items():
+            self.assertTrue(any("(unit {})".format(UNITS[k]) in replacement
+                                for k in ("air_conditioning_control", "auxiliary_heating_control",
+                                          "active_ventilation_control", "charge_target_control")), unit)
+
+    def test_find_reports_only_retired_devices_and_never_deletes(self):
+        from unittest.mock import MagicMock
+        devices = {u: MagicMock() for u in (1, 2, 16, 18, 19, 34, 53)}
+        found = DeviceManager(MagicMock(), devices).find_retired_devices()
+        self.assertEqual(sorted(u for u, _n, _r in found), [16, 18, 19, 34])
+        for dev in devices.values():
+            dev.Delete.assert_not_called()
+            dev.Update.assert_not_called()
+
+    def test_find_is_empty_when_devices_are_gone(self):
+        from unittest.mock import MagicMock
+        self.assertEqual(DeviceManager(MagicMock(), {1: MagicMock()}).find_retired_devices(), [])
+
+    def test_ensure_devices_does_not_create_retired_units(self):
+        from unittest.mock import MagicMock, patch
+        from constants import RETIRED_UNITS
+        created = []
+        with patch("devices.Domoticz.Device") as dev:
+            dev.side_effect = lambda **kw: (created.append(kw["Unit"]), MagicMock())[1]
+            DeviceManager(MagicMock(), {}).ensure_devices()
+        self.assertTrue(created)
+        self.assertTrue(set(created).isdisjoint(RETIRED_UNITS))
+
+    def test_plugin_warns_about_retired_devices_without_touching_them(self):
+        from unittest.mock import MagicMock
+        from plugin import BasePlugin
+        plugin = BasePlugin()
+        plugin.logger = MagicMock()
+        devices = {16: MagicMock(), 34: MagicMock(), 1: MagicMock()}
+        plugin.devices = DeviceManager(plugin.logger, devices)
+        plugin._warn_retired_devices()
+        self.assertEqual(plugin.logger.Log.call_count, 2)
+        text = " ".join(str(c[0][0]) for c in plugin.logger.Log.call_args_list)
+        self.assertIn("unit 16", text)
+        self.assertIn("unit 34", text)
+        for dev in devices.values():
+            dev.Delete.assert_not_called()
+
+    def test_update_no_longer_writes_retired_keys(self):
+        from unittest.mock import MagicMock
+        from vehicle import VehicleState
+        m = DeviceManager(MagicMock(), {})
+        written = []
+        m._update = lambda key, *a, **k: written.append(key)
+        m.update(VehicleState(), api_status="OK")
+        for key in ("air_conditioning", "auxiliary_heating", "active_ventilation", "charge_target"):
+            self.assertNotIn(key, written)
+        self.assertIn("charge_target_control", written)
+        self.assertIn("air_conditioning_control", written)
+
+    def test_plugin_never_calls_delete(self):
+        from pathlib import Path
+        for name in ("plugin.py", "devices.py"):
+            src = Path(__file__).with_name(name).read_text(encoding="utf-8")
+            self.assertNotIn(".Delete()", src, name)
 
 
 class DerivedTelemetryTests(unittest.TestCase):

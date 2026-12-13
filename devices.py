@@ -1,6 +1,6 @@
 import Domoticz
 
-from constants import CHARGE_LIMIT_PERCENTS, UNITS
+from constants import CHARGE_LIMIT_PERCENTS, RETIRED_UNITS, UNITS
 from utils import format_coordinate, safe_str
 
 
@@ -23,10 +23,7 @@ class DeviceManager:
         ("vehicle_state", "Vehicle State", "Selector", "selector_vehicle_state"),
         ("parking_address", "Parking Address", "Text", "text"),
         ("parking_gps", "Parking GPS", "Text", "text"),
-        ("air_conditioning", "Air Conditioning", "Selector", "selector_on_off"),
         ("target_temperature", "Target Temperature", "Custom Sensor", "custom_c"),
-        ("auxiliary_heating", "Auxiliary Heating", "Selector", "selector_on_off"),
-        ("active_ventilation", "Active Ventilation", "Selector", "selector_on_off"),
         ("vehicle_captured", "Vehicle Captured", "Custom Sensor", "custom_seconds"),
         ("api_key_expiry", "API Key Expiry", "Custom Sensor", "custom_days"),
         ("api_rate_limit", "API Rate Limit", "Text", "text"),
@@ -41,7 +38,6 @@ class DeviceManager:
         ("battery_soc", "Battery SoC", "Percentage", "percentage"),
         ("electric_range", "Electric Range", "Custom Sensor", "custom_km"),
         ("charging_connected", "Charging Connected", "Selector", "selector_connected"),
-        ("charge_target", "Charge Target", "Percentage", "percentage"),
         ("charge_mode", "Charge Mode", "Selector", "selector_charge_mode"),
         ("charging_captured", "Charging Captured", "Text", "text"),
         ("fuel_captured", "Fuel Captured", "Text", "text"),
@@ -64,18 +60,18 @@ class DeviceManager:
         ("plug_lock_state", "Plug Lock State", "Selector", "selector_security_lock"),
         # New in 0.4.4.0: the first WRITABLE unit (see WRITABLE_UNITS in
         # constants.py and onCommand in plugin.py). Reuses selector_on_off,
-        # same shape as the existing read-only air_conditioning (unit 16),
+        # same shape as the read-only air_conditioning (unit 16, retired in 0.4.5.0),
         # but this one is dispatched to a real vehicle command instead of
         # being reverted on every local change.
         ("air_conditioning_control", "Air Conditioning Control", "Selector", "selector_on_off"),
         # New in 0.4.4.002: two more WRITABLE units, same shape/reasoning as
-        # air_conditioning_control above - each pairs with an existing
-        # read-only telemetry unit (active_ventilation=19, auxiliary_heating=18)
-        # which is left completely untouched.
+        # air_conditioning_control above. They replace the read-only
+        # telemetry units 19 and 18, retired in 0.4.5.0, and show the same
+        # state on every poll even when commands are disabled.
         ("active_ventilation_control", "Active Ventilation Control", "Selector", "selector_on_off"),
         ("auxiliary_heating_control", "Auxiliary Heating Control", "Selector", "selector_on_off"),
         # New in 0.4.5.0: writable charge target (setChargingLimit). The
-        # read-only "Charge Target" percentage (unit 34) is unchanged.
+        # "Charge Target" percentage (unit 34) was retired in 0.4.5.0.
         ("charge_target_control", "Charge Target Control", "Selector", "selector_charge_limit"),
     ]
 
@@ -162,6 +158,20 @@ class DeviceManager:
             pass
 
     # ---- creation / migration -------------------------------------------
+
+    def find_retired_devices(self):
+        """Return [(unit, old_name, replacement)] for retired units (see
+        RETIRED_UNITS) that still exist in Domoticz.
+
+        Retired units are no longer created or updated, and nothing is ever
+        deleted automatically: removing a device also removes its history and
+        breaks dashboards and scripts, so that stays the user's decision.
+        """
+        found = []
+        for unit, (old_name, replacement) in RETIRED_UNITS.items():
+            if self.domoticz_devices.get(unit) is not None:
+                found.append((unit, old_name, replacement))
+        return found
 
     def ensure_devices(self):
         for key, name, type_name, mode in self.DEFINITIONS:
@@ -378,9 +388,6 @@ class DeviceManager:
             UNITS["bonnet"]: ("bonnet", self._normalized(state.bonnet)),
             UNITS["sunroof"]: ("sunroof", self._normalized(state.sunroof)),
             UNITS["vehicle_state"]: ("vehicle_state", self._smart_vehicle_state(state)),
-            UNITS["air_conditioning"]: ("air_conditioning", self._normalized(state.air_conditioning)),
-            UNITS["auxiliary_heating"]: ("auxiliary_heating", self._normalized(state.auxiliary_heating)),
-            UNITS["active_ventilation"]: ("active_ventilation", self._normalized(state.active_ventilation)),
             UNITS["vehicle_security"]: ("vehicle_security", self._smart_security(state)),
             UNITS["climate_state"]: ("climate_state", self._smart_climate(state)),
             UNITS["charging_state"]: ("charging_state", self._normalized(state.charging_state)),
@@ -539,16 +546,13 @@ class DeviceManager:
             gps = "UNKNOWN"
         self.update_text("parking_gps", gps)
 
-        self._update_selector("air_conditioning", self._normalized(state.air_conditioning))
         # Keep the writable controls in sync with reality on every poll,
         # same as any other selector - onCommand (plugin.py) is what makes
         # these different, not this update path.
         self._update_selector("air_conditioning_control", self._active_text(state.air_conditioning_active))
         if state.target_temperature is not None:
             self._update_custom_c("target_temperature", state.target_temperature)
-        self._update_selector("auxiliary_heating", self._normalized(state.auxiliary_heating))
         self._update_selector("auxiliary_heating_control", self._active_text(state.auxiliary_heating_active))
-        self._update_selector("active_ventilation", self._normalized(state.active_ventilation))
         self._update_selector("active_ventilation_control", self._active_text(state.active_ventilation_active))
 
         self._update_custom_numeric("vehicle_captured", vehicle_captured_elapsed, self.CUSTOM_SECONDS_OPTIONS)
@@ -578,7 +582,6 @@ class DeviceManager:
             self._update_selector("charging_connected", self._connected_text(state.charging_connected))
         else:
             self.update_text("charging_connected", "UNKNOWN")
-        self._update_percentage("charge_target", state.charge_target)
         self._update_selector("charge_target_control", self._charge_limit_text(state.charge_target))
         self._update_selector("charge_mode", self._normalized(state.charge_mode))
         self._update_custom_numeric("charging_power", state.charging_power, self.CUSTOM_KW_OPTIONS, decimals=1)

@@ -21,15 +21,21 @@ First charging command. Built on 0.4.4.5.
 - **Unit 53 "Charge Target Control"** (writable selector: Unknown, 50%, 60%, 70%, 80%, 90%, 100%). Sends `PUT /api/v1/vehicles/{vin}/charging/limit` with `{"targetStateOfChargeInPercent": <percent>}` (API operation `setChargingLimit`). Requested on GitHub: the vehicle lists `setChargingLimit` in Supported Operations but the plugin could only read the charge target.
 - It is gated by **Enable Remote Commands** like the climate controls: with it Off, a click does nothing and the selector snaps back. A successful command (HTTP 202) updates the selector at once, and the next polls confirm the vehicle's reported target.
 - The command is not sent when the vehicle reports its operations and `setChargingLimit` is not among them. An empty or unknown list does not block it.
-- The selector also shows the vehicle's current target. A target it cannot show (for example 85%) is Unknown. The read-only "Charge Target" percentage (unit 34) is unchanged.
+- The selector also shows the vehicle's current target. A target it cannot show (for example 85%) is Unknown.
+
+### Removed
+- **Units 16 (Air Conditioning), 18 (Auxiliary Heating), 19 (Active Ventilation) and 34 (Charge Target) are retired.** The three climate selectors showed no label or "Unknown" for real API values (`COOLING`, `VENTILATION`, `PREHEATING`, `HEATING_AUXILIARY`, `COMPLETED`), while their writable twins, units 49, 50 and 51, read the same API fields and show on/off correctly, also with Enable Remote Commands Off. Unit 34 showed the same value as Charge Target Control (unit 53).
+- **Nothing is deleted automatically.** On an existing install the four old devices stay in Domoticz with their last value frozen and are no longer updated. Each start logs one line per leftover device (`Retired device unit N (name) is no longer updated; use ... instead ...`) and the plugin never calls `Delete()` on anything. The numbers 16, 18, 19 and 34 are never reused. The README has a checklist of what to check first and the steps to delete them in Setup > Devices; deleting a device also removes its history.
+- Point dashboards, scenes, dzVents/Lua/Blockly scripts and notifications that use the old devices to units 49, 51, 50 and 53 before deleting the old devices.
 
 ### Notes
-- New unit appended after 52, so existing units are unchanged. The device is created on the first start after the update.
+- New unit appended after 52, so the other units are unchanged. The device is created on the first start after the update.
 - Not yet tested against a live vehicle. The request shape follows the v1.3.0 OpenAPI file, which says vehicles typically accept 50-100 in steps of 10 and reject other values; a rejection is logged with the API's reason and the selector snaps back.
 - The other charging commands (start, stop, mode, current) stay planned.
+- The derived Climate State (unit 27) is not changed in this release.
 
 ### Tests
-- 100 tests (was 91), all passing.
+- 108 tests (was 91), all passing. New tests cover the retired units, the leftover-device notice, and that nothing is created, updated or deleted for them.
 
 ---
 

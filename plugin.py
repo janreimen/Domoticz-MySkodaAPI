@@ -775,6 +775,7 @@ class BasePlugin:
         )
 
         self.devices = DeviceManager(self.logger, Devices)
+        self._warn_retired_devices()
         self.devices.ensure_devices()
 
         self._announce_command_unit(
@@ -1075,6 +1076,25 @@ class BasePlugin:
             stop,
             extra_check=check_pin,
         )
+
+    def _warn_retired_devices(self):
+        """Tell the user once per start about retired devices left behind.
+
+        Nothing is deleted or changed: the old devices just stop updating, so
+        they keep their last value until the user deletes them in Setup >
+        Devices.
+        """
+        try:
+            retired = self.devices.find_retired_devices()
+        except Exception as exc:
+            self.logger.Verbose("Could not check for retired devices: {}".format(exc))
+            return
+        for unit, old_name, replacement in retired:
+            self.logger.Log(
+                "Retired device unit {} ({}) is no longer updated; use {} instead "
+                "and delete the old device in Setup > Devices when it is not "
+                "needed any more".format(unit, old_name, replacement)
+            )
 
     def _on_charge_target_command(self, level):
         """Set the charge target (setChargingLimit) from the selector level.
