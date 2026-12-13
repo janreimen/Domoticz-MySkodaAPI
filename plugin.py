@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 """
-<plugin key="MySkodaAPI" name="MySkoda API Integration" author="Jan Reimen" version="0.4.4.5" externallink="https://github.com/janreimen/Domoticz-MySkodaAPI">
+<plugin key="MySkodaAPI" name="MySkoda API Integration" author="Jan Reimen" version="0.4.5.0" externallink="https://github.com/janreimen/Domoticz-MySkodaAPI">
   <description>
     <h2>MySkoda API Integration</h2><br/>
     Integration with the official Škoda MySkoda Public API: telemetry is
@@ -46,6 +46,7 @@ import Domoticz
 from datetime import datetime, timezone
 
 from constants import (
+    CHARGE_LIMIT_PERCENTS,
     DEFAULT_AC_TARGET_TEMPERATURE_CELSIUS,
     DEFAULT_POLL_MINUTES,
     MAX_POLL_MINUTES,
@@ -739,8 +740,8 @@ class BasePlugin:
         note = " " + extra_note if extra_note else ""
 
         self.logger.Log(
-            "{} is Domoticz Unit {} (a Selector: Unknown/Off/On) - "
-            "click it to send a real start/stop command to the vehicle.{}"
+            "{} is Domoticz Unit {} (a Selector) - "
+            "click it to send a real command to the vehicle.{}"
             .format(display_name, unit, note)
         )
 
@@ -788,6 +789,13 @@ class BasePlugin:
             "Active Ventilation Control",
             "Not every vehicle supports this - check the "
             "'Supported Operations' device.",
+        )
+
+        self._announce_command_unit(
+            "charge_target_control",
+            "Charge Target Control",
+            "Pick 50-100% to set the charge target (setChargingLimit); "
+            "check 'Supported Operations' for support.",
         )
 
         if self.auxiliary_heating_pin:
@@ -884,6 +892,10 @@ class BasePlugin:
 
         if unit == UNITS["auxiliary_heating_control"]:
             self._on_auxiliary_heating_command(level)
+            return
+
+        if unit == UNITS["charge_target_control"]:
+            self._on_charge_target_command(level)
             return
 
         self.logger.Error(
@@ -1063,6 +1075,75 @@ class BasePlugin:
             stop,
             extra_check=check_pin,
         )
+
+    def _on_charge_target_command(self, level):
+        """Set the charge target (setChargingLimit) from the selector level.
+
+        Levels are positions in "Unknown|50%|60%|70%|80%|90%|100%", so
+        percent = level + 40 for levels 10..60. Level 0 (Unknown) is not a
+        command and just snaps back to the reported value.
+        """
+        key = "charge_target_control"
+        name = "Charge Target Control"
+        percent = level + 40
+
+        if percent not in CHARGE_LIMIT_PERCENTS:
+            self.logger.Verbose(
+                "{} ignored: level {} is not a charge target".format(name, level)
+            )
+            self._restore_control(key)
+            return
+
+        self.logger.Basic("{} command: level={} -> {}%".format(name, level, percent))
+
+        if not self.commands_enabled:
+            self.logger.Error(
+                "{} command ignored: remote commands are disabled. "
+                "Set 'Enable Remote Commands' to On in the hardware "
+                "settings to use this.".format(name)
+            )
+            self._restore_control(key)
+            return
+
+        if self.api is None:
+            self.logger.Error("{} command ignored: API client is not ready yet".format(name))
+            self._restore_control(key)
+            return
+
+        # Only block when the vehicle has reported its operations and
+        # setChargingLimit is not among them; an empty/unknown list is not
+        # treated as "unsupported" (older installs, 400 fallback).
+        ops = self.cached_state.supported_operations if self.cached_state is not None else []
+        if ops and "setChargingLimit" not in ops:
+            self.logger.Error(
+                "{} command ignored: this vehicle does not list the "
+                "setChargingLimit operation (see 'Supported Operations')".format(name)
+            )
+            self._restore_control(key)
+            return
+
+        try:
+            self.logger.Basic("Sending set-charging-limit command ({}%)".format(percent))
+            result = self.api.set_charging_limit(percent)
+        except Exception as exc:
+            self.logger.Error("{} command raised an exception: {}".format(name, exc))
+            self._restore_control(key)
+            return
+
+        self._record_api_headers(result)
+
+        if result.ok:
+            self.logger.Basic("{} command accepted (HTTP {}); the vehicle confirms on a later poll".format(name, result.status))
+            if self.devices:
+                self.devices._update_selector(key, str(percent))
+        else:
+            message = "{} command failed: {}".format(name, self._api_status_text(result))
+            if result.problem_detail:
+                message += " - " + result.problem_detail
+            elif result.error:
+                message += " - " + result.error
+            self.logger.Error(message)
+            self._restore_control(key)
 
     def _restore_control(self, key):
         if self.devices is None:

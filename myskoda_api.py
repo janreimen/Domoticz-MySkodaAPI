@@ -8,6 +8,7 @@ from constants import (
     ACTIVE_VENTILATION_START_ENDPOINT, ACTIVE_VENTILATION_STOP_ENDPOINT,
     AIR_CONDITIONING_START_ENDPOINT, AIR_CONDITIONING_STOP_ENDPOINT,
     AUXILIARY_HEATING_START_ENDPOINT, AUXILIARY_HEATING_STOP_ENDPOINT,
+    CHARGING_LIMIT_ENDPOINT,
     API_BASE, API_INCLUDE, API_INCLUDE_OPTIONAL, API_TIMEOUT, INITIAL_BACKOFF, INLINE_RETRY_STATUS,
     MAX_BACKOFF, MAX_INLINE_RETRY_AFTER,
     MAX_RETRIES, USER_AGENT, VEHICLE_ENDPOINT,
@@ -207,6 +208,22 @@ class MySkodaAPI:
         url = self._build_url(AUXILIARY_HEATING_STOP_ENDPOINT)
         self._log_debug("MySkoda API command: POST {} (no body)".format(url))
         return self._request("POST", url)
+
+    def set_charging_limit(self, percent):
+        """Set the charge target (setChargingLimit).
+
+        PUT /api/v1/vehicles/{vin}/charging/limit with
+        {"targetStateOfChargeInPercent": <int>}. The spec allows 1-100 but
+        says vehicles typically accept only 50-100 in steps of 10; the
+        vehicle decides, so the value is only checked to be an integer in
+        the spec's range here.
+        """
+        if isinstance(percent, bool) or not isinstance(percent, int) or not 1 <= percent <= 100:
+            raise ValueError("charging limit must be an integer from 1 to 100, got {!r}".format(percent))
+        url = self._build_url(CHARGING_LIMIT_ENDPOINT)
+        body = {"targetStateOfChargeInPercent": percent}
+        self._log_debug("MySkoda API command: PUT {} body={}".format(url, body))
+        return self._request("PUT", url, json_body=body)
 
     def _request(self, method, url, json_body=None):
         # The MySkoda Public API authenticates with X-API-Key.

@@ -9,7 +9,7 @@ The following versions of this project are actively supported with security upda
 - **0.4. **: ✅ Supported
 - **< 0.3**: ❌ Not Supported
 
-The current release is **0.4.4.5**. Older alpha releases may no longer receive security fixes; upgrading to the latest release is recommended.
+The current release is **0.4.5.0**. Older alpha releases may no longer receive security fixes; upgrading to the latest release is recommended.
 
 ## Reporting a vulnerability
 
@@ -59,7 +59,7 @@ If a secret is accidentally committed, deleting the file in a later commit is in
 
 ## Remote commands
 
-Vehicle telemetry is always read-only. As of **0.4.4.0** / **0.4.4.002**, the plugin can additionally send three remote vehicle commands (Air Conditioning, Active Ventilation and Auxiliary Heating Control) - but only when the **Enable Remote Commands** hardware setting (Mode4) is explicitly switched On. It is **Off by default**, so a fresh or upgraded installation stays command-free until the user opts in.
+Vehicle telemetry is always read-only. As of **0.4.4.0** / **0.4.4.002**, the plugin can additionally send remote vehicle commands (Air Conditioning, Active Ventilation and Auxiliary Heating Control, and from **0.4.5.0** the charge target via Charge Target Control) - but only when the **Enable Remote Commands** hardware setting (Mode4) is explicitly switched On. It is **Off by default**, so a fresh or upgraded installation stays command-free until the user opts in.
 
 With commands enabled, each is still bounded:
 

@@ -1,6 +1,6 @@
 import Domoticz
 
-from constants import UNITS
+from constants import CHARGE_LIMIT_PERCENTS, UNITS
 from utils import format_coordinate, safe_str
 
 
@@ -74,6 +74,9 @@ class DeviceManager:
         # which is left completely untouched.
         ("active_ventilation_control", "Active Ventilation Control", "Selector", "selector_on_off"),
         ("auxiliary_heating_control", "Auxiliary Heating Control", "Selector", "selector_on_off"),
+        # New in 0.4.5.0: writable charge target (setChargingLimit). The
+        # read-only "Charge Target" percentage (unit 34) is unchanged.
+        ("charge_target_control", "Charge Target Control", "Selector", "selector_charge_limit"),
     ]
 
     COUNTER_OPTIONS = {"ValueQuantity": "Distance", "ValueUnits": "km"}
@@ -112,6 +115,7 @@ class DeviceManager:
         "selector_climate": {"SelectorStyle": "0", "LevelOffHidden": "false", "LevelNames": "Unknown|Off|Heating|Cooling|Ventilation|Climate"},
         "selector_charging": {"SelectorStyle": "0", "LevelOffHidden": "false", "LevelNames": "Unknown|Not Charging|Charging|Complete|Scheduled|Error|Conserving|Discharging|Interrupted"},
         "selector_connected": {"SelectorStyle": "0", "LevelOffHidden": "false", "LevelNames": "Unknown|Disconnected|Connected"},
+        "selector_charge_limit": {"SelectorStyle": "0", "LevelOffHidden": "false", "LevelNames": "Unknown|50%|60%|70%|80%|90%|100%"},
         "selector_charge_mode": {"SelectorStyle": "0", "LevelOffHidden": "false", "LevelNames": "Unknown|Immediate|Scheduled|Manual|Other"},
     }
 
@@ -138,6 +142,10 @@ class DeviceManager:
             "PREFERRED_CHARGING_TIMES": 20, "SCHEDULED": 20, "MANUAL": 30,
             "ONLY_OWN_CURRENT": 40, "IMMEDIATE_DISCHARGING": 40, "HOME_STORAGE_CHARGING": 40,
             "OTHER": 40,
+        },
+        # Levels are positions in "Unknown|50%|60%|...|100%": percent -> (percent - 40).
+        "charge_target_control": {
+            "50": 10, "60": 20, "70": 30, "80": 40, "90": 50, "100": 60,
         },
     }
 
@@ -334,6 +342,21 @@ class DeviceManager:
         return "CONNECTED" if connected is True else ("DISCONNECTED" if connected is False else "UNKNOWN")
 
     @staticmethod
+    def _charge_limit_text(percent):
+        """Charge target as the selector's key ("50".."100"), else UNKNOWN.
+
+        A target the selector cannot show (for example 85) is Unknown rather
+        than being rounded to a value the vehicle does not have.
+        """
+        try:
+            value = int(percent)
+        except (TypeError, ValueError):
+            return "UNKNOWN"
+        if value != percent or value not in CHARGE_LIMIT_PERCENTS:
+            return "UNKNOWN"
+        return str(value)
+
+    @staticmethod
     def _active_text(active):
         # Shared by all three *_control selectors (air_conditioning_control,
         # active_ventilation_control, auxiliary_heating_control) - each is a
@@ -373,6 +396,7 @@ class DeviceManager:
             UNITS["air_conditioning_control"]: ("air_conditioning_control", self._active_text(state.air_conditioning_active)),
             UNITS["active_ventilation_control"]: ("active_ventilation_control", self._active_text(state.active_ventilation_active)),
             UNITS["auxiliary_heating_control"]: ("auxiliary_heating_control", self._active_text(state.auxiliary_heating_active)),
+            UNITS["charge_target_control"]: ("charge_target_control", self._charge_limit_text(state.charge_target)),
         }
         item = by_unit.get(unit)
         if item:
@@ -555,6 +579,7 @@ class DeviceManager:
         else:
             self.update_text("charging_connected", "UNKNOWN")
         self._update_percentage("charge_target", state.charge_target)
+        self._update_selector("charge_target_control", self._charge_limit_text(state.charge_target))
         self._update_selector("charge_mode", self._normalized(state.charge_mode))
         self._update_custom_numeric("charging_power", state.charging_power, self.CUSTOM_KW_OPTIONS, decimals=1)
         self._update_custom_numeric("remaining_charging_time", state.remaining_charging_time, self.CUSTOM_MINUTES_OPTIONS)

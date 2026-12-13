@@ -13,6 +13,26 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 
 # Release History
 
+## [0.4.5.0] - DRAFT (not tagged, not released)
+
+First charging command. Built on 0.4.4.5.
+
+### Added
+- **Unit 53 "Charge Target Control"** (writable selector: Unknown, 50%, 60%, 70%, 80%, 90%, 100%). Sends `PUT /api/v1/vehicles/{vin}/charging/limit` with `{"targetStateOfChargeInPercent": <percent>}` (API operation `setChargingLimit`). Requested on GitHub: the vehicle lists `setChargingLimit` in Supported Operations but the plugin could only read the charge target.
+- It is gated by **Enable Remote Commands** like the climate controls: with it Off, a click does nothing and the selector snaps back. A successful command (HTTP 202) updates the selector at once, and the next polls confirm the vehicle's reported target.
+- The command is not sent when the vehicle reports its operations and `setChargingLimit` is not among them. An empty or unknown list does not block it.
+- The selector also shows the vehicle's current target. A target it cannot show (for example 85%) is Unknown. The read-only "Charge Target" percentage (unit 34) is unchanged.
+
+### Notes
+- New unit appended after 52, so existing units are unchanged. The device is created on the first start after the update.
+- Not yet tested against a live vehicle. The request shape follows the v1.3.0 OpenAPI file, which says vehicles typically accept 50-100 in steps of 10 and reject other values; a rejection is logged with the API's reason and the selector snaps back.
+- The other charging commands (start, stop, mode, current) stay planned.
+
+### Tests
+- 100 tests (was 91), all passing.
+
+---
+
 ## [0.4.4.5] - 2026-12-06
 
 Adapts the plugin to MyŠkoda Public API v1.3.0 (changelog: https://public.api.connect.skoda-auto.cz/docs/changelog). Built on 0.4.4.4.

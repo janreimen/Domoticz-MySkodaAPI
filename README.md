@@ -1,6 +1,6 @@
 MySkoda API Integration for Domoticz
 
-**Version 0.4.4.5**
+**Version 0.4.5.0**
 
 A Domoticz Python plugin for the official Škoda MySkoda Public API: vehicle telemetry is always read-only, plus three optional, off-by-default remote commands.
 
@@ -86,7 +86,7 @@ The plugin configuration fields are:
 | API Key | MySkoda Public API key; stored by Domoticz as a password field |
 | VIN | Vehicle VIN |
 | Poll Interval (minutes) | Polling interval, default 30 minutes; accepted range 15–60 minutes |
-| Enable Remote Commands | Off (default) or On. Gates all three `*_control` units (see "Remote vehicle commands" below); leave Off for a purely read-only installation |
+| Enable Remote Commands | Off (default) or On. Gates all `*_control` units (see "Remote vehicle commands" below); leave Off for a purely read-only installation |
 | Auxiliary Heating PIN (S-PIN) | Optional; stored by Domoticz as a password field. Only required to *start* Auxiliary Heating Control (unit 51) - not needed for Air Conditioning, Active Ventilation, or to stop Auxiliary Heating |
 | Debug | Off, Basic or Verbose |
 
@@ -150,6 +150,7 @@ The plugin deliberately keeps the established unit numbers:
 | 50 | Active Ventilation Control — writable; see "Remote vehicle commands" |
 | 51 | Auxiliary Heating Control — writable; see "Remote vehicle commands" |
 | 52 | Charging Error Reason |
+| 53 | Charge Target Control — writable; see "Charge Target Control" |
 
 ### Distance tracking and Domoticz statistics
 
@@ -226,6 +227,16 @@ Example: `startAuxiliaryHeating[S-PIN](targetTemperature/startMode),stopAuxiliar
 Charging State (unit 30) maps every value the API documents: `CONNECT_CABLE`, `READY_FOR_CHARGING` and `NOT_READY_FOR_CHARGING` show as *Not Charging*; `CHARGING` as *Charging*; `CONSERVING`, `DISCHARGING` and `CHARGING_INTERRUPTED` have their own labels. Charge Mode (unit 35) maps `MANUAL` to *Manual*; `TIMER`, `TIMER_CHARGING_WITH_CLIMATISATION` and `PREFERRED_CHARGING_TIMES` to *Scheduled*; `ONLY_OWN_CURRENT`, `IMMEDIATE_DISCHARGING` and `HOME_STORAGE_CHARGING` to *Other*. A value the plugin does not know shows as *Unknown*.
 
 Unit 41 (Supported Operations) relies on the API's `operations` part, which the plugin now requests with every poll. If the API ever rejects it with HTTP 400, the plugin retries once without it and stops requesting it until the next restart.
+
+### Unit 53 — Charge Target Control (0.4.5.0)
+
+Sets the vehicle's charge target. It is a selector with the levels **Unknown, 50%, 60%, 70%, 80%, 90%, 100%** and sends `PUT {vehicle}/charging/limit` with `{"targetStateOfChargeInPercent": <percent>}` (the API operation `setChargingLimit`). The spec says vehicles typically accept 50–100% in steps of 10, which is also what the MyŠkoda app offers, so those are the only choices.
+
+- It follows the same rules as the other control units: it only works with **Enable Remote Commands** set to On, and otherwise the selector snaps back to the reported value.
+- It shows the vehicle's **current** target (the same value as the read-only *Charge Target* percentage, unit 34, which stays unchanged). A target the selector cannot show, for example 85%, appears as *Unknown*.
+- When the API accepts the command (HTTP 202), the selector moves to the new value straight away. The vehicle confirms the new target on a later poll, and the selector then follows the reported value.
+- If the vehicle reports its supported operations and `setChargingLimit` is not among them (see *Supported Operations*, unit 41), the command is not sent and the selector snaps back. If the list is empty or unknown, the command is sent and the vehicle decides.
+- Selecting *Unknown* is not a command and just snaps back.
 
 ### Units 49–51 — Remote vehicle commands (0.4.4.0 / 0.4.4.002)
 
@@ -334,15 +345,15 @@ Before publishing a release:
 git status --short --ignored
 git add .
 git status
-git commit -m "Release 0.4.4.5"
-git tag -a 0.4.4.5 -m "Release 0.4.4.5"
+git commit -m "Release 0.4.5.0"
+git tag -a 0.4.5.0 -m "Release 0.4.5.0"
 ```
 
 Then push the actual repository branch and tag:
 
 ```bash
 git push origin <branch>
-git push origin 0.4.4.5
+git push origin 0.4.5.0
 ```
 
 Do not assume the branch is `master` or `main`; check with:

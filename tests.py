@@ -334,7 +334,7 @@ class DeviceModelTests(unittest.TestCase):
 
     def test_all_units_are_contiguous(self):
         from constants import UNITS
-        self.assertEqual(sorted(UNITS.values()), list(range(1, 53)))
+        self.assertEqual(sorted(UNITS.values()), list(range(1, 54)))
 
 
 class DistanceDeltaTests(unittest.TestCase):
@@ -497,7 +497,7 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(UNITS["air_conditioning_control"], 49)
         self.assertEqual(UNITS["active_ventilation_control"], 50)
         self.assertEqual(UNITS["auxiliary_heating_control"], 51)
-        self.assertEqual(sorted(UNITS.values()), list(range(1, 53)))
+        self.assertEqual(sorted(UNITS.values()), list(range(1, 54)))
 
     def test_writable_units(self):
         from constants import UNITS, WRITABLE_UNITS
@@ -505,6 +505,7 @@ class TelemetryTests(unittest.TestCase):
             UNITS["air_conditioning_control"],
             UNITS["active_ventilation_control"],
             UNITS["auxiliary_heating_control"],
+            UNITS["charge_target_control"],
         })
 
 
@@ -784,6 +785,109 @@ class ApiV12Tests(unittest.TestCase):
         st = VehicleState.from_dict({"charging_state": "CHARGING"})
         self.assertEqual(st.charging_error_reason, "")
         self.assertEqual(st.operation_parameters, {})
+
+
+class ChargeTargetControlTests(unittest.TestCase):
+    """New in 0.4.5.0: writable Charge Target Control (setChargingLimit)."""
+
+    def _plugin(self, commands_enabled=True, api_ok=True, operations=None):
+        from unittest.mock import MagicMock
+        from myskoda_api import APIResult
+        from plugin import BasePlugin
+        from vehicle import VehicleState
+
+        plugin = BasePlugin()
+        plugin.commands_enabled = commands_enabled
+        plugin.devices = MagicMock()
+        plugin.cached_state = VehicleState(supported_operations=list(operations or []))
+        plugin.api = MagicMock()
+        plugin.api.set_charging_limit.return_value = APIResult(
+            ok=api_ok, status=202 if api_ok else 422,
+            error="" if api_ok else "HTTP 422",
+            problem_detail="" if api_ok else "unsupportedOperation",
+        )
+        return plugin
+
+    def _click(self, plugin, level):
+        from constants import UNITS
+        plugin.onCommand(UNITS["charge_target_control"], "Set Level", level, 0)
+
+    def test_level_maps_to_percent_and_updates_selector(self):
+        for level, percent in ((10, 50), (40, 80), (60, 100)):
+            plugin = self._plugin()
+            self._click(plugin, level)
+            plugin.api.set_charging_limit.assert_called_once_with(percent)
+            plugin.devices._update_selector.assert_called_once_with("charge_target_control", str(percent))
+            plugin.devices.restore_selector.assert_not_called()
+
+    def test_unknown_level_is_not_a_command(self):
+        plugin = self._plugin()
+        self._click(plugin, 0)
+        plugin.api.set_charging_limit.assert_not_called()
+        plugin.devices.restore_selector.assert_called_once()
+
+    def test_commands_disabled_restores_without_api_call(self):
+        plugin = self._plugin(commands_enabled=False)
+        self._click(plugin, 40)
+        plugin.api.set_charging_limit.assert_not_called()
+        plugin.devices.restore_selector.assert_called_once()
+
+    def test_failure_restores_selector(self):
+        plugin = self._plugin(api_ok=False)
+        self._click(plugin, 40)
+        plugin.api.set_charging_limit.assert_called_once_with(80)
+        plugin.devices._update_selector.assert_not_called()
+        plugin.devices.restore_selector.assert_called_once()
+
+    def test_blocked_when_vehicle_lists_operations_without_it(self):
+        plugin = self._plugin(operations=["startCharging", "stopCharging"])
+        self._click(plugin, 40)
+        plugin.api.set_charging_limit.assert_not_called()
+        plugin.devices.restore_selector.assert_called_once()
+
+    def test_allowed_when_vehicle_lists_it_or_list_is_unknown(self):
+        for ops in (["setChargingLimit"], []):
+            plugin = self._plugin(operations=ops)
+            self._click(plugin, 40)
+            plugin.api.set_charging_limit.assert_called_once_with(80)
+
+    def test_api_sends_put_with_json_body(self):
+        import json
+        from unittest.mock import MagicMock, patch
+        from myskoda_api import MySkodaAPI
+        seen = {}
+
+        def fake(request, timeout=None):
+            seen["method"] = request.get_method()
+            seen["url"] = request.full_url
+            seen["body"] = json.loads(request.data.decode())
+            r = MagicMock(); r.status = 202; r.headers = {}
+            r.read.return_value = b""
+            r.__enter__.return_value = r; r.__exit__.return_value = False
+            return r
+
+        with patch("urllib.request.urlopen", fake):
+            result = MySkodaAPI("k", "VIN1").set_charging_limit(80)
+        self.assertTrue(result.ok)
+        self.assertEqual(seen["method"], "PUT")
+        self.assertTrue(seen["url"].endswith("/api/v1/vehicles/VIN1/charging/limit"))
+        self.assertEqual(seen["body"], {"targetStateOfChargeInPercent": 80})
+
+    def test_api_rejects_invalid_values(self):
+        from myskoda_api import MySkodaAPI
+        api = MySkodaAPI("k", "VIN1")
+        for bad in (0, 101, -5, 80.5, "80", None, True):
+            with self.assertRaises(ValueError):
+                api.set_charging_limit(bad)
+
+    def test_selector_shows_current_target_or_unknown(self):
+        from unittest.mock import MagicMock
+        names = DeviceManager.SELECTOR_OPTIONS["selector_charge_limit"]["LevelNames"].split("|")
+        m = DeviceManager(MagicMock(), {})
+        m._update = MagicMock()
+        for value, label in ((50, "50%"), (80.0, "80%"), (100, "100%"), (85, "Unknown"), (None, "Unknown")):
+            m._update_selector("charge_target_control", DeviceManager._charge_limit_text(value))
+            self.assertEqual(names[m._update.call_args[0][1] // 10], label, value)
 
 
 class DerivedTelemetryTests(unittest.TestCase):

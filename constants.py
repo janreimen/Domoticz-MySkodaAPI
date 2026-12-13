@@ -1,4 +1,4 @@
-PLUGIN_VERSION = "0.4.4.5"
+PLUGIN_VERSION = "0.4.5.0"
 PLUGIN_KEY = "MySkodaAPI"
 PLUGIN_NAME = "MySkoda API Integration"
 PLUGIN_URL = "https://github.com/janreimen/Domoticz-MySkodaAPI"
@@ -82,6 +82,9 @@ UNITS = {
     "auxiliary_heating_control": 51,
     # New in 0.4.4.5 (API v1.2.0: chargingErrorReason), appended after 51.
     "charging_error_reason": 52,
+    # New in 0.4.5.0: writable Charge Target Control (setChargingLimit),
+    # appended after 52 for the same upgrade-safety reason as above.
+    "charge_target_control": 53,
 }
 
 # Units that onCommand() treats as real vehicle commands instead of
@@ -93,6 +96,7 @@ WRITABLE_UNITS = {
     UNITS["air_conditioning_control"],
     UNITS["active_ventilation_control"],
     UNITS["auxiliary_heating_control"],
+    UNITS["charge_target_control"],
 }
 
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
@@ -149,3 +153,10 @@ ACTIVE_VENTILATION_START_ENDPOINT = VEHICLE_ENDPOINT + "/active-ventilation/star
 ACTIVE_VENTILATION_STOP_ENDPOINT = VEHICLE_ENDPOINT + "/active-ventilation/stop"
 AUXILIARY_HEATING_START_ENDPOINT = VEHICLE_ENDPOINT + "/auxiliary-heating/start"
 AUXILIARY_HEATING_STOP_ENDPOINT = VEHICLE_ENDPOINT + "/auxiliary-heating/stop"
+
+# New in 0.4.5.0 (API setChargingLimit): PUT with
+# {"targetStateOfChargeInPercent": <int>}. The spec says vehicles typically
+# accept 50-100 in steps of 10 and reject other values; these are the values
+# the Charge Target Control selector offers (level = (percent - 40)).
+CHARGING_LIMIT_ENDPOINT = VEHICLE_ENDPOINT + "/charging/limit"
+CHARGE_LIMIT_PERCENTS = (50, 60, 70, 80, 90, 100)
