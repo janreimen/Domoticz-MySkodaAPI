@@ -2,7 +2,7 @@
 
 The roadmap describes the intended future development of **Domoticz-MySkodaAPI**.
 
-The project is currently at **0.4.5.0 — Development draft (not yet released)**.
+The project is currently at **0.4.5.0 — Charge Target Control**.
 
 The roadmap deliberately separates:
 
@@ -19,7 +19,7 @@ Features are **not considered implemented** until they are released in a version
 
 Changed Device Type for units 24 and 25 : custom Meter instead of Counting Meter (RFX Meter)
 
-## 0.4.5.0 - Charge Target Control (draft, not released)
+## 0.4.5.0 - Charge Target Control
 
 Also retires the redundant read-only units 16, 18, 19 and 34; the plugin no longer provisions them and leaves removal of the old devices to the user (see README, "Upgrading to 0.4.5.0").
 

@@ -13,7 +13,7 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 
 # Release History
 
-## [0.4.5.0] - DRAFT (not tagged, not released)
+## [0.4.5.0] - 2026-12-15
 
 First charging command. Built on 0.4.4.5.
 
